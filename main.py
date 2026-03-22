@@ -19,19 +19,6 @@ def parse_pages(pages_str, total_pages):
     return sorted([p for p in pages if 0 <= p < total_pages])
 
 
-def remove_letters(text):
-    return "".join([c for c in text if not c.isalpha()])
-
-
-def sanitize_filename(text):
-    text = text.replace("\n", "").strip()
-    invalid_chars = '<>:"/\\|?*'
-    for char in invalid_chars:
-        text = text.replace(char, "")
-    text = " ".join(text.split())
-    return text
-
-
 def resize_image(image):
     max_size = int(max(image.width, image.height) * 0.7)
     if image.width > max_size or image.height > max_size:
@@ -54,7 +41,7 @@ def resize_image(image):
 def save_images_from_page(
     document,
     page_number,
-    product_reference,
+    pdf_name,
     output_dir,
     image_format,
     image_quality,
@@ -75,10 +62,9 @@ def save_images_from_page(
 
         image = resize_image(image)
 
-        safe_reference = sanitize_filename(product_reference)
         image_filename = os.path.join(
             output_dir,
-            f"{safe_reference}_{page_number + 1}_{img_index + 1}.{image_format}",
+            f"{pdf_name}_{page_number + 1}_{img_index + 1}.{image_format}",
         )
         if image_format.lower() == "png" and image.mode != "RGB":
             image = image.convert("RGB")
@@ -95,8 +81,12 @@ def main():
     )
     parser.add_argument("input_file")
     parser.add_argument("output_dir")
-    parser.add_argument("img_format")
-    parser.add_argument("img_quality")
+    parser.add_argument(
+        "--img_format", default="png", help="Image format (default: png)"
+    )
+    parser.add_argument(
+        "--img_quality", type=int, default=95, help="Image quality 1-100 (default: 95)"
+    )
     parser.add_argument(
         "--min_size",
         type=int,
@@ -112,9 +102,10 @@ def main():
     args = parser.parse_args()
 
     pdf_path = args.input_file
+    pdf_name = os.path.splitext(os.path.basename(pdf_path))[0]
     output_dir = args.output_dir
     image_format = args.img_format
-    image_quality = int(args.img_quality)
+    image_quality = args.img_quality
     min_size = args.min_size
 
     if not os.path.isfile(pdf_path):
@@ -144,7 +135,7 @@ def main():
             imagens = save_images_from_page(
                 document,
                 index,
-                remove_letters(texto),
+                pdf_name,
                 output_dir,
                 image_format,
                 image_quality,
