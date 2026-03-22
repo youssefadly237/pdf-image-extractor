@@ -80,7 +80,9 @@ def main():
         description="The PDF Image Extractor is a Python script designed to process PDF files, specifically extracting and saving images embedded within the pages of the document. Besides the image extraction, it also prints out the textual content of the pages."
     )
     parser.add_argument("input_file")
-    parser.add_argument("output_dir")
+    parser.add_argument(
+        "--output_dir", default="images", help="Output directory (default: images)"
+    )
     parser.add_argument(
         "--img_format", default="png", help="Image format (default: png)"
     )
