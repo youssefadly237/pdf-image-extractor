@@ -9,3 +9,6 @@ dependencies = [
     "pillow>=12.0.0",
     "pymupdf>=1.26.6",
 ]
+
+[project.scripts]
+pdf-image-extractor = "main:main"

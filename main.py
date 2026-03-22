@@ -5,38 +5,7 @@ import io
 import argparse
 from PIL import Image
 
-# Parse arguments from terminal
-parser=argparse.ArgumentParser(description="The PDF Image Extractor is a Python script designed to process PDF files, specifically extracting and saving images embedded within the pages of the document. Besides the image extraction, it also prints out the textual content of the pages.")
-parser.add_argument("input_file")
-parser.add_argument("output_dir")
-parser.add_argument("img_format")
-parser.add_argument("img_quality")
-parser.add_argument("--min_size", type=int, default=500, help="Minimum width/height for images to extract (default: 500)")
-parser.add_argument("--pages", type=str, default=None, help="Comma-separated list or range of page numbers to process, e.g. 1,3,5 or 2-4 (default: all)")
-args=parser.parse_args()
 
-# Define the PDF file path
-PDF_PATH = args.input_file
-OUTPUT_IMAGES_DIR = args.output_dir
-IMAGE_FORMAT = args.img_format
-IMAGE_QUALITY = int(args.img_quality)
-MIN_SIZE = args.min_size
-
-# Check if input PDF exists
-if not os.path.isfile(PDF_PATH):
-    print(f"Error: Input PDF file '{PDF_PATH}' does not exist.")
-    exit(1)
-
-# Ensure output directory exists
-if not os.path.exists(OUTPUT_IMAGES_DIR):
-    try:
-        os.makedirs(OUTPUT_IMAGES_DIR)
-        print(f"Created output directory: {OUTPUT_IMAGES_DIR}")
-    except Exception as e:
-        print(f"Failed to create output directory '{OUTPUT_IMAGES_DIR}': {e}")
-        exit(1)
-
-# Parse pages argument
 def parse_pages(pages_str, total_pages):
     if not pages_str:
         return list(range(total_pages))
@@ -44,41 +13,26 @@ def parse_pages(pages_str, total_pages):
     for part in pages_str.split(","):
         if "-" in part:
             start, end = part.split("-")
-            pages.update(range(int(start)-1, int(end)))
+            pages.update(range(int(start) - 1, int(end)))
         else:
-            pages.add(int(part)-1)
+            pages.add(int(part) - 1)
     return sorted([p for p in pages if 0 <= p < total_pages])
 
-# Removes all letters from a string
-def remove_letters(text):
-    return ''.join([c for c in text if not c.isalpha()])
 
-# Sanitizes a string to be used as a filename
+def remove_letters(text):
+    return "".join([c for c in text if not c.isalpha()])
+
+
 def sanitize_filename(text):
-    # Remove newlines and trim whitespace
-    text = text.replace('\n', '').strip()
-    # Remove or replace invalid filename characters
+    text = text.replace("\n", "").strip()
     invalid_chars = '<>:"/\\|?*'
     for char in invalid_chars:
-        text = text.replace(char, '')
-    # Remove multiple spaces and dots
-    text = ' '.join(text.split())
+        text = text.replace(char, "")
+    text = " ".join(text.split())
     return text
 
-# Resizes an image so that its width or height does not exceed the specified maximum size.
+
 def resize_image(image):
-    """
-    Resizes an image so that its width or height does not exceed the specified maximum size.
-
-    Args:
-        image: The image to resize.
-        max_size: The maximum size of the image, as a percentage of the larger dimension of the image.
-
-    Returns:
-        The resized image.
-    """
-
-    # Calculate the maximum size as 70% of the larger side of the image.
     max_size = int(max(image.width, image.height) * 0.7)
     if image.width > max_size or image.height > max_size:
         if image.width > image.height:
@@ -89,7 +43,6 @@ def resize_image(image):
             aspect_ratio = image.width / image.height
             new_height = max_size
             new_width = int(max_size * aspect_ratio)
-        # Use Image.Resampling.BICUBIC for Pillow >= 9.1.0
         try:
             resample = Image.Resampling.BICUBIC
         except AttributeError:
@@ -97,20 +50,16 @@ def resize_image(image):
         image = image.resize((new_width, new_height), resample)
     return image
 
-# Extracts and saves all images from the specified page of the document.
-def save_images_from_page(document, page_number, product_reference):
-    """
-    Extracts and saves all images from the specified page of the document.
 
-    Args:
-        document: The PDF document.
-        page_number: The page number to extract images from.
-        product_reference: The product reference to use for the filenames of the saved images.
-
-    Returns:
-        A list of the filenames of the saved images.
-    """
-
+def save_images_from_page(
+    document,
+    page_number,
+    product_reference,
+    output_dir,
+    image_format,
+    image_quality,
+    min_size,
+):
     saved_images = []
     pagina = document.load_page(page_number)
     imagens = pagina.get_images(full=True)
@@ -120,44 +69,93 @@ def save_images_from_page(document, page_number, product_reference):
         base_image = document.extract_image(xref)
         image_bytes = base_image["image"]
 
-        # Convert bytes to Image and check size
         image = Image.open(io.BytesIO(image_bytes))
-        if image.width < MIN_SIZE or image.height < MIN_SIZE:
+        if image.width < min_size or image.height < min_size:
             continue
 
-        # Resize the image
         image = resize_image(image)
 
-        # Set the filename of the image and save with sanitized product reference
         safe_reference = sanitize_filename(product_reference)
         image_filename = os.path.join(
-            OUTPUT_IMAGES_DIR, f"{safe_reference}_{page_number + 1}_{img_index + 1}.{IMAGE_FORMAT}")
-        image.save(image_filename, IMAGE_FORMAT, quality=IMAGE_QUALITY)
+            output_dir,
+            f"{safe_reference}_{page_number + 1}_{img_index + 1}.{image_format}",
+        )
+        if image_format.lower() == "png" and image.mode != "RGB":
+            image = image.convert("RGB")
+        image.save(image_filename, image_format, quality=image_quality)
 
         saved_images.append(image_filename)
 
     return saved_images
 
-# Opens the document with fitz for image extraction.
-document = fitz.open(PDF_PATH)
 
-# Uses pdfplumber to extract text and fitz for images.
-with pdfplumber.open(PDF_PATH) as pdf:
-    pages = pdf.pages
-    page_indices = parse_pages(args.pages, len(pages))
-    for index in page_indices:
-        pagina = pages[index]
-        # Extracts and prints text.
-        texto = pagina.extract_text()
-        print(f"Text on Page {index + 1}:")
-        print(texto.strip())
-        print("-" * 50)
+def main():
+    parser = argparse.ArgumentParser(
+        description="The PDF Image Extractor is a Python script designed to process PDF files, specifically extracting and saving images embedded within the pages of the document. Besides the image extraction, it also prints out the textual content of the pages."
+    )
+    parser.add_argument("input_file")
+    parser.add_argument("output_dir")
+    parser.add_argument("img_format")
+    parser.add_argument("img_quality")
+    parser.add_argument(
+        "--min_size",
+        type=int,
+        default=500,
+        help="Minimum width/height for images to extract (default: 500)",
+    )
+    parser.add_argument(
+        "--pages",
+        type=str,
+        default=None,
+        help="Comma-separated list or range of page numbers to process, e.g. 1,3,5 or 2-4 (default: all)",
+    )
+    args = parser.parse_args()
 
-        # Extracts and saves images.
-        imagens = save_images_from_page(
-            document, index, remove_letters(texto))
-        for img in imagens:
-            print(f"Image Saved: {img}")
-        print("=" * 50)
+    pdf_path = args.input_file
+    output_dir = args.output_dir
+    image_format = args.img_format
+    image_quality = int(args.img_quality)
+    min_size = args.min_size
 
-document.close()
+    if not os.path.isfile(pdf_path):
+        print(f"Error: Input PDF file '{pdf_path}' does not exist.")
+        exit(1)
+
+    if not os.path.exists(output_dir):
+        try:
+            os.makedirs(output_dir)
+            print(f"Created output directory: {output_dir}")
+        except Exception as e:
+            print(f"Failed to create output directory '{output_dir}': {e}")
+            exit(1)
+
+    document = fitz.open(pdf_path)
+
+    with pdfplumber.open(pdf_path) as pdf:
+        pages = pdf.pages
+        page_indices = parse_pages(args.pages, len(pages))
+        for index in page_indices:
+            pagina = pages[index]
+            texto = pagina.extract_text()
+            print(f"Text on Page {index + 1}:")
+            print(texto.strip())
+            print("-" * 50)
+
+            imagens = save_images_from_page(
+                document,
+                index,
+                remove_letters(texto),
+                output_dir,
+                image_format,
+                image_quality,
+                min_size,
+            )
+            for img in imagens:
+                print(f"Image Saved: {img}")
+            print("=" * 50)
+
+    document.close()
+
+
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,7 @@
+# Build artifacts
+build/
+*.egg-info/
+
+# Python cache files
+__pycache__/
+*.py[cod]
