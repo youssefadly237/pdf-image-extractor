@@ -1,5 +1,7 @@
 # PDF Image Extractor
 
+I forgot that `pdfimages` [poppler.freedesktop.org](http://poppler.freedesktop.org) exists lol
+
 ## Overview
 
 The PDF Image Extractor is a Python script designed to process PDF files, specifically extracting and saving images embedded within the pages of the document. Besides the image extraction, it also prints out the textual content of the pages. This tool can be particularly useful when handling digital catalogs or any PDFs with important embedded images.
